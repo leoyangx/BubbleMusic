@@ -1,0 +1,507 @@
+package com.example.ui
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.LibraryMusic
+import androidx.compose.material.icons.outlined.PersonOutline
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.R
+import com.example.core.design.liquidGlass
+import com.example.data.local.LrcParser
+import com.example.data.local.TrackEntity
+import com.example.feature.discover.DiscoverScreen
+import com.example.feature.dsp.MasteringConsoleSheet
+import com.example.feature.library.CollectionDetailView
+import com.example.feature.library.LibraryScreen
+import com.example.feature.player.AppDestination
+import com.example.feature.player.FlowChannel
+import com.example.feature.player.FlowPlayerScreen
+import com.example.feature.player.FluidCanvasBackground
+import com.example.feature.player.PlayerViewModel
+import com.example.feature.sheets.AddToPlaylistSheet
+import com.example.feature.sheets.QueueBottomSheet
+import com.example.feature.sheets.TrackInspectorAndControlsSheet
+import com.example.feature.studio.StudioProfileScreen
+import com.example.ui.components.FloatingMiniPlayer
+import com.example.ui.theme.GlassDark82
+import com.example.ui.theme.InkMuted
+import com.example.ui.theme.InkPrimary
+import com.example.ui.theme.ObsidianBase
+import com.example.ui.theme.SodaCyan
+import kotlinx.coroutines.delay
+
+/**
+ * Commercial 4-Destination Adaptive Root Shell:
+ *  - 漫游 (Flow) · 发现 (Discover) · 曲库 (Library) · 我的 (Studio)
+ *  - Persistent Floating Glass Mini-Player whenever browsing outside Flow
+ *  - Compact floating bottom nav bar (with explicit navigationBarsPadding) on phones,
+ *    canonical left NavigationRail on tablets/foldables
+ */
+@Composable
+fun QipaoRootApp(
+    viewModel: PlayerViewModel = viewModel()
+) {
+    val context = LocalContext.current
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val dspConfig by viewModel.dspConfig.collectAsStateWithLifecycle()
+    val telemetry by viewModel.audioTelemetry.collectAsStateWithLifecycle()
+
+    var showDspConsole by remember { mutableStateOf(false) }
+    var showQueueSheet by remember { mutableStateOf(false) }
+    var showMoreSheet by remember { mutableStateOf(false) }
+    var playlistTargetTrack by remember { mutableStateOf<TrackEntity?>(null) }
+
+    // Non-blocking notification permission on Android 13+ for rich lockscreen controls
+    val notificationLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+        onResult = { }
+    )
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    // Zero-permission SAF local audio launchers
+    val openAudioFiles = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments(),
+        onResult = { uris -> viewModel.importAudioFiles(uris) }
+    )
+    val openMusicFolder = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree(),
+        onResult = { uri -> viewModel.importMusicFolder(uri) }
+    )
+
+    // System back button hierarchy: Detail -> Tab -> Flow
+    BackHandler(enabled = uiState.activeDetail != null || uiState.destination != AppDestination.FLOW) {
+        if (uiState.activeDetail != null) {
+            viewModel.closeDetail()
+        } else {
+            viewModel.selectDestination(AppDestination.FLOW)
+        }
+    }
+
+    LaunchedEffect(uiState.toastMessage) {
+        if (uiState.toastMessage != null) {
+            delay(2600L)
+            viewModel.clearToast()
+        }
+    }
+
+    val activeTrack = uiState.currentTrack
+    val accentColor = activeTrack?.let { Color(it.accentColor) } ?: SodaCyan
+    val showMiniPlayer = activeTrack != null && (uiState.destination != AppDestination.FLOW || uiState.activeDetail != null)
+
+    val activeLyricHint = remember(activeTrack?.id, activeTrack?.lrcContent, uiState.positionMs) {
+        val lines = LrcParser.parse(activeTrack?.lrcContent)
+        val idx = LrcParser.activeLineIndex(lines, uiState.positionMs)
+        lines.getOrNull(idx)?.text
+    }
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(ObsidianBase)
+    ) {
+        val isWideScreen = maxWidth >= 680.dp
+
+        // Full-bleed living blurred cover + audio-reactive liquid mesh backdrop
+        FluidCanvasBackground(
+            track = activeTrack,
+            bassEnergy = telemetry.bassEnergy,
+            vocalEnergy = telemetry.vocalEnergy,
+            isPlaying = uiState.isPlaying,
+            dimmedForBrowse = uiState.destination != AppDestination.FLOW || uiState.activeDetail != null
+        )
+
+        Row(modifier = Modifier.fillMaxSize()) {
+            if (isWideScreen) {
+                AdaptiveSideRail(
+                    destination = uiState.destination,
+                    accentColor = accentColor,
+                    onSelect = viewModel::selectDestination
+                )
+            }
+
+            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                val navBarHeight = if (isWideScreen) 16.dp else 76.dp
+                val browseBottomClearance = navBarHeight + (if (showMiniPlayer) 78.dp else 8.dp)
+
+                val detail = uiState.activeDetail
+                if (detail != null) {
+                    CollectionDetailView(
+                        detail = detail,
+                        currentTrackId = activeTrack?.id,
+                        accentColor = accentColor,
+                        bottomClearance = browseBottomClearance,
+                        onBack = viewModel::closeDetail,
+                        onPlayTracks = { list, idx -> viewModel.playTrackQueue(list, idx, jumpToFlow = true) },
+                        onDeletePlaylist = { id -> viewModel.deletePlaylist(id) }
+                    )
+                } else {
+                    AnimatedContent(
+                        targetState = uiState.destination,
+                        transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
+                        label = "destination_switch"
+                    ) { dest ->
+                        when (dest) {
+                            AppDestination.FLOW -> FlowPlayerScreen(
+                                uiState = uiState,
+                                dspConfig = dspConfig,
+                                telemetry = telemetry,
+                                bottomNavClearance = navBarHeight,
+                                onSelectChannel = viewModel::selectFlowChannel,
+                                onCycleStageMode = viewModel::cycleStageMode,
+                                onSetStageMode = viewModel::setStageMode,
+                                onPageSettled = viewModel::onVerticalPageSettled,
+                                onTogglePlayPause = viewModel::togglePlayPause,
+                                onSeekTo = viewModel::seekTo,
+                                onToggleFavorite = viewModel::toggleFavorite,
+                                onDoubleTapHeart = viewModel::markFavoriteTrue,
+                                onOpenDspSheet = { showDspConsole = true },
+                                onOpenAddToPlaylist = { playlistTargetTrack = it },
+                                onOpenQueueSheet = { showQueueSheet = true },
+                                onOpenMoreSheet = { showMoreSheet = true }
+                            )
+
+                            AppDestination.DISCOVER -> DiscoverScreen(
+                                uiState = uiState,
+                                dspConfig = dspConfig,
+                                telemetry = telemetry,
+                                accentColor = accentColor,
+                                bottomClearance = browseBottomClearance,
+                                onSearchQueryChange = viewModel::updateSearchQuery,
+                                onSelectChannel = viewModel::selectFlowChannel,
+                                onPlayTrack = { viewModel.playTrackById(it.id, jumpToFlow = true) },
+                                onPlayAllShuffle = {
+                                    viewModel.playTrackQueue(
+                                        uiState.allTracks.shuffled(),
+                                        startIndex = 0,
+                                        jumpToFlow = true,
+                                        channel = FlowChannel.FOR_YOU
+                                    )
+                                },
+                                onOpenDetail = viewModel::openDetail,
+                                onOpenMasteringConsole = { showDspConsole = true }
+                            )
+
+                            AppDestination.LIBRARY -> LibraryScreen(
+                                uiState = uiState,
+                                accentColor = accentColor,
+                                bottomClearance = browseBottomClearance,
+                                onSelectSubTab = viewModel::selectLibraryTab,
+                                onPlayTrack = { viewModel.playTrackById(it.id, jumpToFlow = true) },
+                                onToggleFavorite = viewModel::toggleFavorite,
+                                onOpenDetail = viewModel::openDetail,
+                                onCreatePlaylist = { name, desc -> viewModel.createPlaylist(name, desc) },
+                                onImportFiles = { openAudioFiles.launch(arrayOf("audio/*")) },
+                                onImportFolder = { openMusicFolder.launch(null) }
+                            )
+
+                            AppDestination.STUDIO -> StudioProfileScreen(
+                                uiState = uiState,
+                                dspConfig = dspConfig,
+                                telemetry = telemetry,
+                                accentColor = accentColor,
+                                bottomClearance = browseBottomClearance,
+                                onSelectPreset = viewModel::selectDspPreset,
+                                onSelectOutputDevice = viewModel::selectOutputDevice,
+                                onSelectStageMode = viewModel::setStageMode,
+                                onOpenMasteringConsole = { showDspConsole = true },
+                                onImportFiles = { openAudioFiles.launch(arrayOf("audio/*")) },
+                                onImportFolder = { openMusicFolder.launch(null) }
+                            )
+                        }
+                    }
+                }
+
+                // Bottom Overlay Stack: Persistent Mini-Player + Commercial 4-Tab Glass Navigation Bar
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .navigationBarsPadding(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = showMiniPlayer && activeTrack != null,
+                        enter = slideInVertically(initialOffsetY = { it / 2 }) + fadeIn(tween(200)),
+                        exit = slideOutVertically(targetOffsetY = { it / 2 }) + fadeOut(tween(160))
+                    ) {
+                        if (activeTrack != null) {
+                            FloatingMiniPlayer(
+                                track = activeTrack,
+                                isPlaying = uiState.isPlaying,
+                                progressFraction = (uiState.positionMs.toFloat() / uiState.durationMs.coerceAtLeast(1L).toFloat()),
+                                activeLyricHint = activeLyricHint,
+                                onExpandToFlow = { viewModel.selectDestination(AppDestination.FLOW) },
+                                onTogglePlayPause = viewModel::togglePlayPause,
+                                onSkipNext = viewModel::skipNext,
+                                modifier = Modifier
+                                    .widthIn(max = 560.dp)
+                                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+
+                    if (!isWideScreen) {
+                        CommercialBottomNavBar(
+                            current = uiState.destination,
+                            accentColor = accentColor,
+                            isFlowTransparent = uiState.destination == AppDestination.FLOW && uiState.activeDetail == null,
+                            onSelect = viewModel::selectDestination
+                        )
+                    }
+                }
+
+                // Floating Transient Status Toast Pill
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = uiState.toastMessage != null,
+                    enter = fadeIn(tween(180)),
+                    exit = fadeOut(tween(240)),
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .statusBarsPadding()
+                        .padding(top = 66.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(GlassDark82)
+                            .border(1.dp, accentColor.copy(alpha = 0.55f), CircleShape)
+                            .padding(horizontal = 18.dp, vertical = 10.dp)
+                    ) {
+                        Text(
+                            text = uiState.toastMessage.orEmpty(),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = InkPrimary
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // Modal Sheets
+    if (showDspConsole) {
+        MasteringConsoleSheet(
+            dspConfig = dspConfig,
+            telemetry = telemetry,
+            accentColor = accentColor,
+            onDismiss = { showDspConsole = false },
+            onToggleEnabled = viewModel::setDspEnabled,
+            onSelectPreset = viewModel::selectDspPreset,
+            onSelectOutputDevice = viewModel::selectOutputDevice,
+            onTemporaryBypass = viewModel::setTemporaryBypass,
+            onUpdateSliders = viewModel::updateDspSliders
+        )
+    }
+
+    if (showQueueSheet) {
+        QueueBottomSheet(
+            tracks = uiState.queueTracks,
+            currentTrackId = activeTrack?.id,
+            shuffleEnabled = uiState.shuffleEnabled,
+            accentColor = accentColor,
+            onDismiss = { showQueueSheet = false },
+            onToggleShuffle = viewModel::toggleShuffle,
+            onSelectTrack = { viewModel.playTrackById(it.id, jumpToFlow = true) },
+            onRemoveTrack = { viewModel.removeTrack(it.id) },
+            onImportFiles = { openAudioFiles.launch(arrayOf("audio/*")) }
+        )
+    }
+
+    val targetForPlaylist = playlistTargetTrack
+    if (targetForPlaylist != null) {
+        AddToPlaylistSheet(
+            track = targetForPlaylist,
+            playlists = uiState.playlists,
+            accentColor = accentColor,
+            onDismiss = { playlistTargetTrack = null },
+            onAddToPlaylist = { pl -> viewModel.addTrackToPlaylist(pl.playlist.id, pl.playlist.name, targetForPlaylist.id) },
+            onCreateAndAdd = { name, desc -> viewModel.createPlaylist(name, desc, targetForPlaylist.id) }
+        )
+    }
+
+    if (showMoreSheet) {
+        TrackInspectorAndControlsSheet(
+            track = activeTrack,
+            dspConfig = dspConfig,
+            repeatOne = uiState.repeatOne,
+            playbackSpeed = uiState.playbackSpeed,
+            sleepTimerRemainingSec = uiState.sleepTimerRemainingSec,
+            accentColor = accentColor,
+            onDismiss = { showMoreSheet = false },
+            onToggleRepeat = viewModel::toggleRepeatMode,
+            onSelectSpeed = viewModel::setPlaybackSpeed,
+            onSelectSleepMinutes = viewModel::setSleepTimerMinutes
+        )
+    }
+}
+
+@Composable
+private fun CommercialBottomNavBar(
+    current: AppDestination,
+    accentColor: Color,
+    isFlowTransparent: Boolean,
+    onSelect: (AppDestination) -> Unit
+) {
+    val navItems = listOf(
+        Triple(AppDestination.FLOW, Icons.Rounded.AutoAwesome to Icons.Rounded.AutoAwesome, stringResource(R.string.nav_flow)),
+        Triple(AppDestination.DISCOVER, Icons.Rounded.Explore to Icons.Outlined.Explore, stringResource(R.string.nav_discover)),
+        Triple(AppDestination.LIBRARY, Icons.Rounded.LibraryMusic to Icons.Outlined.LibraryMusic, stringResource(R.string.nav_library)),
+        Triple(AppDestination.STUDIO, Icons.Rounded.Person to Icons.Outlined.PersonOutline, stringResource(R.string.nav_studio))
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 6.dp)
+            .height(62.dp)
+            .liquidGlass(
+                shape = RoundedCornerShape(31.dp),
+                containerColor = if (isFlowTransparent) Color(0x990A0D16) else Color(0xD90E121D),
+                accentTint = accentColor,
+                highlightAlpha = 0.22f
+            )
+            .padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        navItems.forEach { (dest, icons, label) ->
+            val selected = current == dest
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(52.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(if (selected) accentColor.copy(alpha = 0.16f) else Color.Transparent)
+                    .testTag("bottom_nav_${dest.name}")
+                    .clickable { onSelect(dest) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = if (selected) icons.first else icons.second,
+                    contentDescription = label,
+                    tint = if (selected) accentColor else InkMuted,
+                    modifier = Modifier.size(21.dp)
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                    ),
+                    color = if (selected) InkPrimary else InkMuted
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdaptiveSideRail(
+    destination: AppDestination,
+    accentColor: Color,
+    onSelect: (AppDestination) -> Unit
+) {
+    val items = listOf(
+        Triple(AppDestination.FLOW, Icons.Rounded.AutoAwesome, stringResource(R.string.nav_flow)),
+        Triple(AppDestination.DISCOVER, Icons.Rounded.Explore, stringResource(R.string.nav_discover)),
+        Triple(AppDestination.LIBRARY, Icons.Rounded.LibraryMusic, stringResource(R.string.nav_library)),
+        Triple(AppDestination.STUDIO, Icons.Rounded.Person, stringResource(R.string.nav_studio))
+    )
+    NavigationRail(
+        containerColor = GlassDark82,
+        contentColor = InkPrimary,
+        modifier = Modifier
+            .fillMaxHeight()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+    ) {
+        Spacer(modifier = Modifier.height(20.dp))
+        items.forEach { (dest, icon, label) ->
+            NavigationRailItem(
+                selected = destination == dest,
+                onClick = { onSelect(dest) },
+                icon = { Icon(icon, contentDescription = label) },
+                label = { Text(label) },
+                colors = NavigationRailItemDefaults.colors(
+                    selectedIconColor = ObsidianBase,
+                    selectedTextColor = InkPrimary,
+                    indicatorColor = accentColor,
+                    unselectedIconColor = InkMuted,
+                    unselectedTextColor = InkMuted
+                ),
+                modifier = Modifier.testTag("side_rail_${dest.name}")
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+        }
+    }
+}

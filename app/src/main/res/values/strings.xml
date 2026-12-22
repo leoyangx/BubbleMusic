@@ -1,0 +1,61 @@
+<resources>
+    <string name="app_name">汽泡音乐</string>
+
+    <!-- Primary 4-Tab Navigation -->
+    <string name="nav_flow">漫游</string>
+    <string name="nav_discover">发现</string>
+    <string name="nav_library">曲库</string>
+    <string name="nav_studio">我的</string>
+
+    <!-- Flow Channels & Stage Modes -->
+    <string name="mode_cover">氛围</string>
+    <string name="mode_vinyl">黑胶</string>
+    <string name="mode_lyrics">歌词</string>
+
+    <!-- Mastering Console -->
+    <string name="dsp_title">声学母带控制台</string>
+    <string name="dsp_compare_hold">长按对比原始干声</string>
+    <string name="dsp_bypass_active">正在直通监听原始干声</string>
+    <string name="dsp_engine_off">原声直通</string>
+    <string name="dsp_param_bass">低频澎湃 · 68Hz + 谐波</string>
+    <string name="dsp_param_vocal">人声清澈 · 1.85kHz 提纯</string>
+    <string name="dsp_param_stage">全景声场 · M/S 立体声拓宽</string>
+    <string name="dsp_param_air">空气光泽 · 12kHz 高频细节</string>
+    <string name="dsp_param_loudness">动态响度均衡 · 防破音限幅</string>
+    <string name="dsp_reset">还原预设</string>
+    <string name="dsp_output_device">听音设备补偿</string>
+
+    <!-- Discover & Library -->
+    <string name="search_placeholder">搜索本地曲目、艺人、专辑…</string>
+    <string name="import_files">导入单曲</string>
+    <string name="import_folder">导入文件夹</string>
+    <string name="tab_tracks">单曲</string>
+    <string name="tab_playlists">歌单</string>
+    <string name="tab_albums">专辑</string>
+    <string name="tab_artists">艺人</string>
+    <string name="create_playlist">新建歌单</string>
+    <string name="add_to_playlist">收藏至歌单</string>
+    <string name="queue_title">播放队列</string>
+    <string name="sleep_timer">定时关闭</string>
+    <string name="playback_speed">播放倍速</string>
+    <string name="audio_inspector">音频解码规格</string>
+    <string name="play_all">播放全部</string>
+    <string name="empty_library_title">导入你的私人无损曲库</string>
+    <string name="empty_library_hint">零权限本地直解 FLAC · WAV · MP3 · M4A 与 .lrc 歌词</string>
+
+    <!-- Content Descriptions -->
+    <string name="cd_play_pause">播放或暂停</string>
+    <string name="cd_next">下一首</string>
+    <string name="cd_previous">上一首</string>
+    <string name="cd_favorite">喜欢或取消喜欢</string>
+    <string name="cd_dsp">声学母带音效</string>
+    <string name="cd_playlist">加入歌单</string>
+    <string name="cd_queue">播放队列</string>
+    <string name="cd_more">更多设置</string>
+    <string name="cd_import">导入本地音频</string>
+    <string name="cd_album_art">专辑封面</string>
+    <string name="cd_back">返回</string>
+    <string name="cd_search">搜索</string>
+    <string name="cd_clear">清除</string>
+    <string name="cd_delete">删除</string>
+</resources>

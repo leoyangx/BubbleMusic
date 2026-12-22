@@ -1,0 +1,6 @@
+{
+  "name": "汽泡音乐",
+  "description": "沉浸式全屏本地音乐播放器，内置实时母带级 PCM DSP 调音引擎与 Cover-Driven 动态流体氛围。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
