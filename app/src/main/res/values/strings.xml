@@ -1,16 +1,19 @@
 <resources>
     <string name="app_name">汽泡音乐</string>
 
-    <!-- Primary 4-Tab Navigation -->
-    <string name="nav_flow">漫游</string>
+    <!-- Primary Navigation -->
+    <string name="nav_flow">音乐</string>
     <string name="nav_discover">发现</string>
     <string name="nav_library">曲库</string>
+    <string name="nav_dsp">音效</string>
     <string name="nav_studio">我的</string>
 
-    <!-- Flow Channels & Stage Modes -->
-    <string name="mode_cover">氛围</string>
+    <!-- Player Mode & Stage Styles -->
+    <string name="mode_select">模式选择</string>
+    <string name="mode_cover">封面</string>
     <string name="mode_vinyl">黑胶</string>
     <string name="mode_lyrics">歌词</string>
+    <string name="back_exit_hint">再滑一次返回退出汽泡音乐</string>
 
     <!-- Mastering Console -->
     <string name="dsp_title">声学母带控制台</string>

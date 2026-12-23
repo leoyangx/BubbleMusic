@@ -178,10 +178,10 @@ fun FluidCanvasBackground(
             drawRect(
                 brush = Brush.verticalGradient(
                     colorStops = arrayOf(
-                        0.0f to ObsidianBase.copy(alpha = if (dimmedForBrowse) 0.58f else 0.42f),
-                        0.32f to Color.Transparent,
-                        0.68f to ObsidianBase.copy(alpha = if (dimmedForBrowse) 0.72f else 0.52f),
-                        1.0f to ObsidianBase.copy(alpha = 0.94f)
+                        0.0f to ObsidianBase.copy(alpha = if (dimmedForBrowse) 0.62f else 0.48f),
+                        0.30f to Color.Transparent,
+                        0.64f to ObsidianBase.copy(alpha = if (dimmedForBrowse) 0.78f else 0.62f),
+                        1.0f to ObsidianBase.copy(alpha = 0.97f)
                     )
                 )
             )

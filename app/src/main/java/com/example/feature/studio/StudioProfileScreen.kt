@@ -289,7 +289,7 @@ fun StudioProfileScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "漫游播放视图风格",
+                    text = "播放页视图风格",
                     style = MaterialTheme.typography.titleMedium,
                     color = InkPrimary
                 )

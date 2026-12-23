@@ -42,7 +42,7 @@ enum class AppDestination { FLOW, DISCOVER, LIBRARY, STUDIO }
 enum class StageDisplayMode { COVER, VINYL, LYRICS }
 
 enum class FlowChannel(val label: String, val filterTag: String?) {
-    FOR_YOU("推荐漫游", null),
+    FOR_YOU("全部推荐", null),
     LATE_NIGHT("深夜微醺", "深夜微醺"),
     PULSE("律动派对", "律动派对"),
     VOCAL("纯净人声", "纯净人声"),
@@ -511,7 +511,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val next = !_uiState.value.shuffleEnabled
         mediaController?.shuffleModeEnabled = next
         _uiState.update { it.copy(shuffleEnabled = next) }
-        showToast(if (next) "已开启随机漫游" else "已切换顺序播放")
+        showToast(if (next) "已开启随机切歌" else "已切换顺序播放")
     }
 
     fun setPlaybackSpeed(speed: Float) {

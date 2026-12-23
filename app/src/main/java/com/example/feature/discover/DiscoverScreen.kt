@@ -99,7 +99,7 @@ fun DiscoverScreen(
             in 5..11 -> "早安 · 唤醒听觉"
             in 12..17 -> "午后 · 听见细节"
             in 18..22 -> "晚安 · 沉浸声场"
-            else -> "深夜 · 私人漫游"
+            else -> "深夜 · 沉浸听歌"
         }
     }
 
@@ -465,7 +465,7 @@ private fun HeroDailyMixCard(
                     )
                 }
                 Text(
-                    text = "今日私人漫游",
+                    text = "每日私人推荐",
                     style = MaterialTheme.typography.headlineMedium,
                     color = InkPrimary
                 )

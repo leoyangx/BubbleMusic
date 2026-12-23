@@ -1,81 +1,112 @@
 package com.example.feature.player
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.core.design.liquidGlass
+import com.example.core.design.formatDurationMs
 import com.example.core.dsp.AudioTelemetry
 import com.example.core.dsp.DspConfig
 import com.example.data.local.TrackEntity
-import com.example.ui.components.WaveformScrubber
-import com.example.ui.theme.GlassDark65
+import com.example.ui.theme.GlassDark82
+import com.example.ui.theme.GlassWhite10
 import com.example.ui.theme.GlassWhite16
 import com.example.ui.theme.InkMuted
 import com.example.ui.theme.InkPrimary
 import com.example.ui.theme.InkSecondary
+import com.example.ui.theme.ObsidianBase
+import com.example.ui.theme.ObsidianSurface
+import com.example.ui.theme.SodaAmber
 import com.example.ui.theme.SodaCoral
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.absoluteValue
 
 /**
- * Soda-Music-caliber full-screen vertical swipe player featuring:
- *  - Top Scene/Mood Channel Strip + Stage View Switcher (氛围 / 黑胶 / 歌词)
- *  - Smooth depth-parallax VerticalPager
- *  - Right-edge ergonomic thumb rail (Favorite, Mastering DSP, Add to Playlist, Queue, More)
- *  - Sculpted 48-bar Waveform Scrubber
+ * Soda-Music-inspired full-screen vertical-swipe player:
+ *  - Minimalist Top Bar: [≡ 模式选择] on left · [声学母带] + [搜索] on right
+ *  - Full-screen VerticalPager: swipe up/down to glide seamlessly between tracks
+ *  - Per-track centered Stage (Editorial Cover + live lyrics / Physical Vinyl / Full Lyrics) + centered stage capsule
+ *  - Per-track bottom metadata & horizontal Soda action row (Heart, Lyrics, Playlist, Queue | DSP Pill, More)
+ *  - Ultra-slim white Soda progress scrubber anchored right above the 5-slot center-play bottom bar
  */
 @Composable
 fun FlowPlayerScreen(
@@ -86,12 +117,15 @@ fun FlowPlayerScreen(
     onSelectChannel: (FlowChannel) -> Unit,
     onCycleStageMode: () -> Unit,
     onSetStageMode: (StageDisplayMode) -> Unit,
+    onToggleShuffle: () -> Unit,
+    onToggleRepeat: () -> Unit,
     onPageSettled: (Int) -> Unit,
     onTogglePlayPause: () -> Unit,
     onSeekTo: (Long) -> Unit,
     onToggleFavorite: (TrackEntity) -> Unit,
     onDoubleTapHeart: (TrackEntity) -> Unit,
     onOpenDspSheet: () -> Unit,
+    onOpenSearch: () -> Unit,
     onOpenAddToPlaylist: (TrackEntity) -> Unit,
     onOpenQueueSheet: () -> Unit,
     onOpenMoreSheet: () -> Unit,
@@ -99,6 +133,8 @@ fun FlowPlayerScreen(
 ) {
     val tracks = uiState.queueTracks
     if (tracks.isEmpty()) return
+
+    var showModeSheet by remember { mutableStateOf(false) }
 
     val safeTargetIndex = uiState.currentIndex.coerceIn(0, tracks.lastIndex)
     val pagerState = rememberPagerState(
@@ -122,7 +158,7 @@ fun FlowPlayerScreen(
     val activeAccent = Color(activeTrack.accentColor)
 
     Box(modifier = modifier.fillMaxSize()) {
-        // Vertical Swipe Track Flow
+        // Full-Screen Vertical Swipe Track Feed (Entire song card glides smoothly up/down)
         VerticalPager(
             state = pagerState,
             beyondViewportPageCount = 1,
@@ -131,11 +167,12 @@ fun FlowPlayerScreen(
                 .testTag("flow_vertical_pager")
         ) { pageIndex ->
             val track = tracks[pageIndex]
+            val trackAccent = Color(track.accentColor)
             val pageOffset = ((pagerState.currentPage - pageIndex) + pagerState.currentPageOffsetFraction).absoluteValue
-            val pScale = (1f - pageOffset * 0.08f).coerceIn(0.88f, 1f)
-            val pAlpha = (1f - pageOffset * 0.45f).coerceIn(0.32f, 1f)
+            val pScale = (1f - pageOffset * 0.055f).coerceIn(0.91f, 1f)
+            val pAlpha = (1f - pageOffset * 0.42f).coerceIn(0.36f, 1f)
 
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
@@ -144,284 +181,688 @@ fun FlowPlayerScreen(
                         alpha = pAlpha
                     }
                     .statusBarsPadding()
-                    .padding(top = 64.dp, bottom = bottomNavClearance + 158.dp)
+                    .padding(top = 56.dp, bottom = bottomNavClearance + 46.dp)
             ) {
-                InteractivePlayerStage(
-                    track = track,
-                    isActivePage = pageIndex == uiState.currentIndex,
-                    isPlaying = uiState.isPlaying,
-                    positionMs = uiState.positionMs,
-                    stageMode = uiState.stageMode,
-                    telemetry = telemetry,
-                    onTogglePlayPause = onTogglePlayPause,
-                    onDoubleTapHeart = { onDoubleTapHeart(track) },
-                    onExpandLyrics = { onSetStageMode(StageDisplayMode.LYRICS) },
-                    onSeekTo = onSeekTo
-                )
-            }
-        }
+                // Center Visual Stage (Cover + 2-Line Lyrics / Vinyl Turntable / Full Lyrics)
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    InteractivePlayerStage(
+                        track = track,
+                        isActivePage = pageIndex == uiState.currentIndex,
+                        isPlaying = uiState.isPlaying,
+                        positionMs = uiState.positionMs,
+                        stageMode = uiState.stageMode,
+                        telemetry = telemetry,
+                        onTogglePlayPause = onTogglePlayPause,
+                        onDoubleTapHeart = { onDoubleTapHeart(track) },
+                        onExpandLyrics = { onSetStageMode(StageDisplayMode.LYRICS) },
+                        onSeekTo = onSeekTo
+                    )
+                }
 
-        // Top Floating Header: Soda-Style Channel Tabs + Stage Mode Pill
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(top = 10.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            LazyRow(
-                contentPadding = PaddingValues(start = 18.dp, end = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                items(FlowChannel.entries, key = { it.name }) { channel ->
-                    val selected = uiState.activeChannel == channel
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                // Centered Soda-style translucent stage switcher pill
+                val nextStageLabel = when (uiState.stageMode) {
+                    StageDisplayMode.COVER -> "切换黑胶唱盘"
+                    StageDisplayMode.VINYL -> "查看沉浸歌词"
+                    StageDisplayMode.LYRICS -> "返回氛围封面"
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
                         modifier = Modifier
-                            .height(48.dp)
+                            .height(34.dp)
                             .clip(CircleShape)
-                            .testTag("flow_channel_${channel.name}")
-                            .clickable { onSelectChannel(channel) }
-                            .padding(horizontal = 10.dp),
-                        verticalArrangement = Arrangement.Center
+                            .background(Color.White.copy(alpha = 0.11f))
+                            .border(0.8.dp, Color.White.copy(alpha = 0.18f), CircleShape)
+                            .testTag("flow_stage_mode_pill")
+                            .clickable(onClick = onCycleStageMode)
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text(
-                            text = channel.label,
-                            style = if (selected) {
-                                MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                            } else {
-                                MaterialTheme.typography.bodyLarge
-                            },
-                            color = if (selected) InkPrimary else InkMuted
+                        val pillIcon = when (uiState.stageMode) {
+                            StageDisplayMode.COVER -> Icons.Rounded.Album
+                            StageDisplayMode.VINYL -> Icons.Rounded.Lyrics
+                            StageDisplayMode.LYRICS -> Icons.Rounded.PhotoLibrary
+                        }
+                        Icon(
+                            imageVector = pillIcon,
+                            contentDescription = null,
+                            tint = InkPrimary.copy(alpha = 0.88f),
+                            modifier = Modifier.size(15.dp)
                         )
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Box(
-                            modifier = Modifier
-                                .size(width = if (selected) 16.dp else 0.dp, height = 2.5.dp)
-                                .clip(CircleShape)
-                                .background(activeAccent)
+                        Text(
+                            text = nextStageLabel,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                            color = InkPrimary.copy(alpha = 0.90f)
                         )
                     }
                 }
-            }
 
-            // Compact 3-mode stage cycle pill (氛围 / 黑胶 / 歌词)
-            val (modeIcon, modeLabel) = when (uiState.stageMode) {
-                StageDisplayMode.COVER -> Icons.Rounded.PhotoLibrary to stringResource(R.string.mode_cover)
-                StageDisplayMode.VINYL -> Icons.Rounded.Album to stringResource(R.string.mode_vinyl)
-                StageDisplayMode.LYRICS -> Icons.Rounded.Lyrics to stringResource(R.string.mode_lyrics)
-            }
-            Row(
-                modifier = Modifier
-                    .padding(end = 16.dp)
-                    .height(48.dp)
-                    .liquidGlass(shape = CircleShape, accentTint = activeAccent, highlightAlpha = 0.22f)
-                    .testTag("flow_stage_mode_pill")
-                    .clickable(onClick = onCycleStageMode)
-                    .padding(horizontal = 13.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Icon(
-                    imageVector = modeIcon,
-                    contentDescription = null,
-                    tint = activeAccent,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = modeLabel,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = InkPrimary
-                )
-            }
-        }
+                Spacer(modifier = Modifier.height(6.dp))
 
-        // Bottom Editorial Metadata + Ergonomic Right Action Rail + Waveform Scrubber
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.BottomCenter)
-                .padding(start = 20.dp, end = 12.dp, bottom = bottomNavClearance + 8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
+                // Editorial Track Metadata Block (Left-aligned, clean Soda spacing)
                 Column(
                     modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 12.dp, bottom = 10.dp)
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
                 ) {
-                    // Mood & Codec micro-pills
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = activeTrack.moodTag,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = activeAccent,
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(activeAccent.copy(alpha = 0.16f))
-                                .border(0.8.dp, activeAccent.copy(alpha = 0.35f), CircleShape)
-                                .padding(horizontal = 9.dp, vertical = 3.dp)
+                            text = track.title,
+                            style = MaterialTheme.typography.headlineSmall.copy(
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = InkPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
-                        if (uiState.sleepTimerRemainingSec != null) {
+                        if (uiState.sleepTimerRemainingSec != null && pageIndex == uiState.currentIndex) {
                             val mins = (uiState.sleepTimerRemainingSec + 59) / 60
                             Text(
                                 text = "定时 ${mins}m",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = InkPrimary,
+                                color = trackAccent,
                                 modifier = Modifier
                                     .clip(CircleShape)
-                                    .background(GlassDark65)
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                                    .background(trackAccent.copy(alpha = 0.16f))
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Spacer(modifier = Modifier.height(5.dp))
+
                     Text(
-                        text = activeTrack.title,
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = InkPrimary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "${activeTrack.artist} · ${activeTrack.album}",
+                        text = "${track.artist} · ${track.album}  #${track.moodTag}  #${track.formatBadge}",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = InkSecondary,
+                        color = InkSecondary.copy(alpha = 0.85f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
 
-                // Right-edge Soda thumb rail (all buttons >= 48.dp touch target)
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Iconic Soda Music Horizontal Action Row
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 10.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    val heartScale by animateFloatAsState(
-                        targetValue = if (activeTrack.isFavorite) 1.14f else 1.0f,
-                        animationSpec = spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium),
-                        label = "flow_heart_scale"
-                    )
-                    RailIconWithLabel(
-                        icon = if (activeTrack.isFavorite) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
-                        tint = if (activeTrack.isFavorite) SodaCoral else InkPrimary,
-                        caption = null,
-                        contentDescription = stringResource(R.string.cd_favorite),
-                        testTagName = "flow_favorite_btn",
-                        iconModifier = Modifier.scale(heartScale),
-                        onClick = { onToggleFavorite(activeTrack) }
-                    )
-                    RailIconWithLabel(
-                        icon = Icons.Rounded.Equalizer,
-                        tint = if (dspConfig.isEffectivelyActive) activeAccent else InkPrimary,
-                        caption = if (dspConfig.isEffectivelyActive) dspConfig.preset.shortTitle else "原声",
-                        contentDescription = stringResource(R.string.cd_dsp),
-                        testTagName = "flow_dsp_btn",
-                        highlighted = dspConfig.isEffectivelyActive,
-                        highlightColor = activeAccent,
-                        onClick = onOpenDspSheet
-                    )
-                    RailIconWithLabel(
-                        icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                    // Left group: Heart · Lyrics · Add to Playlist · Queue
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        val heartScale by animateFloatAsState(
+                            targetValue = if (track.isFavorite) 1.15f else 1.0f,
+                            animationSpec = spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium),
+                            label = "soda_heart_scale"
+                        )
+                        IconButton(
+                            onClick = { onToggleFavorite(track) },
+                            modifier = Modifier.testTag("flow_favorite_btn")
+                        ) {
+                            Icon(
+                                imageVector = if (track.isFavorite) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
+                                contentDescription = stringResource(R.string.cd_favorite),
+                                tint = if (track.isFavorite) SodaCoral else InkPrimary,
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .scale(heartScale)
+                            )
+                        }
+
+                        val isLyricsMode = uiState.stageMode == StageDisplayMode.LYRICS
+                        IconButton(
+                            onClick = {
+                                onSetStageMode(
+                                    if (isLyricsMode) StageDisplayMode.COVER else StageDisplayMode.LYRICS
+                                )
+                            },
+                            modifier = Modifier.testTag("flow_lyrics_toggle_btn")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Lyrics,
+                                contentDescription = stringResource(R.string.mode_lyrics),
+                                tint = if (isLyricsMode) trackAccent else InkPrimary.copy(alpha = 0.90f),
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+
+                        IconButton(
+                            onClick = { onOpenAddToPlaylist(track) },
+                            modifier = Modifier.testTag("flow_add_playlist_btn")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                                contentDescription = stringResource(R.string.cd_playlist),
+                                tint = InkPrimary.copy(alpha = 0.90f),
+                                modifier = Modifier.size(25.dp)
+                            )
+                        }
+
+                        IconButton(
+                            onClick = onOpenQueueSheet,
+                            modifier = Modifier.testTag("flow_queue_btn")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                                contentDescription = stringResource(R.string.cd_queue),
+                                tint = InkPrimary.copy(alpha = 0.90f),
+                                modifier = Modifier.size(25.dp)
+                            )
+                        }
+                    }
+
+                    // Right group: Bordered DSP Quality Pill + More (⋮)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        val dspBadgeLabel = if (dspConfig.isEffectivelyActive) {
+                            dspConfig.preset.shortTitle
+                        } else {
+                            "原声直通"
+                        }
+                        Box(
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("flow_dsp_btn")
+                                .clickable(onClick = onOpenDspSheet)
+                                .padding(horizontal = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .height(30.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(
+                                        if (dspConfig.isEffectivelyActive) trackAccent.copy(alpha = 0.14f)
+                                        else Color.White.copy(alpha = 0.08f)
+                                    )
+                                    .border(
+                                        width = 1.dp,
+                                        color = if (dspConfig.isEffectivelyActive) trackAccent.copy(alpha = 0.45f)
+                                        else Color.White.copy(alpha = 0.22f),
+                                        shape = RoundedCornerShape(8.dp)
+                                    )
+                                    .padding(horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Equalizer,
+                                    contentDescription = null,
+                                    tint = if (dspConfig.isEffectivelyActive) trackAccent else InkSecondary,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = dspBadgeLabel,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = if (dspConfig.isEffectivelyActive) InkPrimary else InkSecondary
+                                )
+                            }
+                        }
+
+                        IconButton(
+                            onClick = onOpenMoreSheet,
+                            modifier = Modifier.testTag("flow_more_btn")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.MoreVert,
+                                contentDescription = stringResource(R.string.cd_more),
+                                tint = InkPrimary.copy(alpha = 0.88f),
+                                modifier = Modifier.size(23.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Minimalist Soda Top Bar: [≡ 模式选择] on left · [声学母带] + [搜索] on right
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            val modeHeaderText = if (uiState.activeChannel == FlowChannel.FOR_YOU) {
+                stringResource(R.string.mode_select)
+            } else {
+                uiState.activeChannel.label
+            }
+            Row(
+                modifier = Modifier
+                    .height(48.dp)
+                    .clip(CircleShape)
+                    .testTag("flow_mode_select_btn")
+                    .clickable { showModeSheet = true }
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Menu,
+                    contentDescription = stringResource(R.string.mode_select),
+                    tint = InkPrimary,
+                    modifier = Modifier.size(22.dp)
+                )
+                Text(
+                    text = modeHeaderText,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = InkPrimary
+                )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                IconButton(
+                    onClick = onOpenDspSheet,
+                    modifier = Modifier.testTag("flow_top_dsp_btn")
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.linearGradient(
+                                    colors = if (dspConfig.isEffectivelyActive) {
+                                        listOf(SodaAmber, activeAccent)
+                                    } else {
+                                        listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.08f))
+                                    }
+                                )
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = stringResource(R.string.cd_dsp),
+                            tint = if (dspConfig.isEffectivelyActive) ObsidianBase else InkPrimary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+
+                IconButton(
+                    onClick = onOpenSearch,
+                    modifier = Modifier.testTag("flow_top_search_btn")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = stringResource(R.string.cd_search),
                         tint = InkPrimary,
-                        caption = null,
-                        contentDescription = stringResource(R.string.cd_playlist),
-                        testTagName = "flow_add_playlist_btn",
-                        onClick = { onOpenAddToPlaylist(activeTrack) }
-                    )
-                    RailIconWithLabel(
-                        icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
-                        tint = InkPrimary,
-                        caption = null,
-                        contentDescription = stringResource(R.string.cd_queue),
-                        testTagName = "flow_queue_btn",
-                        onClick = onOpenQueueSheet
-                    )
-                    RailIconWithLabel(
-                        icon = Icons.Rounded.Tune,
-                        tint = InkPrimary,
-                        caption = null,
-                        contentDescription = stringResource(R.string.cd_more),
-                        testTagName = "flow_more_btn",
-                        onClick = onOpenMoreSheet
+                        modifier = Modifier.size(24.dp)
                     )
                 }
             }
+        }
 
-            Spacer(modifier = Modifier.height(2.dp))
+        // Ultra-Slim Soda Progress Scrubber anchored cleanly above the 5-slot bottom bar
+        SodaSlimProgressBar(
+            positionMs = uiState.positionMs,
+            durationMs = uiState.durationMs,
+            accentColor = activeAccent,
+            onSeekTo = onSeekTo,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(bottom = bottomNavClearance)
+        )
+    }
 
-            val badgeText = if (dspConfig.isEffectivelyActive) {
-                "${activeTrack.formatBadge} · ${dspConfig.preset.badge} · ${dspConfig.outputDevice.label}"
-            } else {
-                "${activeTrack.formatBadge} · DIRECT"
+    if (showModeSheet) {
+        SodaModeSelectorSheet(
+            activeChannel = uiState.activeChannel,
+            stageMode = uiState.stageMode,
+            shuffleEnabled = uiState.shuffleEnabled,
+            repeatOne = uiState.repeatOne,
+            accentColor = activeAccent,
+            onDismiss = { showModeSheet = false },
+            onSelectChannel = { ch ->
+                onSelectChannel(ch)
+                showModeSheet = false
+            },
+            onSelectStageMode = { mode ->
+                onSetStageMode(mode)
+                showModeSheet = false
+            },
+            onToggleShuffle = onToggleShuffle,
+            onToggleRepeat = onToggleRepeat
+        )
+    }
+}
+
+/**
+ * Soda-Music signature ultra-slim white progress bar with glowing circular thumb dot.
+ * Full 48.dp vertical touch target for effortless horizontal seeking without blocking vertical track swipes.
+ */
+@Composable
+private fun SodaSlimProgressBar(
+    positionMs: Long,
+    durationMs: Long,
+    accentColor: Color,
+    onSeekTo: (Long) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptic = LocalHapticFeedback.current
+    val safeDuration = durationMs.coerceAtLeast(1L)
+    var isDragging by remember { mutableStateOf(false) }
+    var dragFraction by remember { mutableFloatStateOf(0f) }
+
+    val liveFraction = (positionMs.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
+    val displayFraction = if (isDragging) dragFraction else liveFraction
+    val displayPosMs = if (isDragging) (dragFraction * safeDuration).toLong() else positionMs
+
+    val thumbRadius by animateDpAsState(
+        targetValue = if (isDragging) 7.5.dp else 5.dp,
+        animationSpec = tween(140),
+        label = "soda_scrubber_thumb"
+    )
+    val trackStroke by animateDpAsState(
+        targetValue = if (isDragging) 3.5.dp else 2.2.dp,
+        animationSpec = tween(140),
+        label = "soda_scrubber_stroke"
+    )
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // Floating live time pill only appears while scrubbing so resting canvas stays spotless
+        AnimatedVisibility(
+            visible = isDragging,
+            enter = fadeIn(tween(120)),
+            exit = fadeOut(tween(160))
+        ) {
+            Box(
+                modifier = Modifier
+                    .padding(bottom = 6.dp)
+                    .clip(CircleShape)
+                    .background(GlassDark82)
+                    .border(1.dp, accentColor.copy(alpha = 0.45f), CircleShape)
+                    .padding(horizontal = 14.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    text = "${formatDurationMs(displayPosMs)}  /  ${formatDurationMs(safeDuration)}",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = InkPrimary
+                )
+            }
+        }
+
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .padding(horizontal = 18.dp)
+                .testTag("soda_slim_scrubber")
+                .pointerInput(safeDuration) {
+                    detectTapGestures { offset ->
+                        val frac = (offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSeekTo((frac * safeDuration).toLong())
+                    }
+                }
+                .pointerInput(safeDuration) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { offset ->
+                            isDragging = true
+                            dragFraction = (offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        },
+                        onDragEnd = {
+                            onSeekTo((dragFraction * safeDuration).toLong())
+                            isDragging = false
+                        },
+                        onDragCancel = { isDragging = false },
+                        onHorizontalDrag = { change, _ ->
+                            change.consume()
+                            dragFraction = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                        }
+                    )
+                }
+        ) {
+            val cy = size.height / 2f
+            val thumbX = (size.width * displayFraction).coerceIn(0f, size.width)
+            val strokePx = trackStroke.toPx()
+
+            // Unplayed track
+            drawLine(
+                color = Color.White.copy(alpha = 0.22f),
+                start = Offset(0f, cy),
+                end = Offset(size.width, cy),
+                strokeWidth = strokePx,
+                cap = StrokeCap.Round
+            )
+
+            // Played segment
+            drawLine(
+                color = Color.White.copy(alpha = 0.94f),
+                start = Offset(0f, cy),
+                end = Offset(thumbX, cy),
+                strokeWidth = strokePx,
+                cap = StrokeCap.Round
+            )
+
+            // Subtle halo glow when dragging
+            if (isDragging) {
+                drawCircle(
+                    color = accentColor.copy(alpha = 0.34f),
+                    radius = thumbRadius.toPx() * 2.1f,
+                    center = Offset(thumbX, cy)
+                )
             }
 
-            WaveformScrubber(
-                trackId = activeTrack.id,
-                positionMs = uiState.positionMs,
-                durationMs = uiState.durationMs,
-                rmsEnergy = if (uiState.isPlaying) telemetry.rmsLevel else 0f,
-                accentColor = activeAccent,
-                qualityBadge = badgeText,
-                onSeekTo = onSeekTo,
-                modifier = Modifier.padding(end = 8.dp)
+            // Crisp white dot thumb
+            drawCircle(
+                color = Color.White,
+                radius = thumbRadius.toPx(),
+                center = Offset(thumbX, cy)
             )
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun RailIconWithLabel(
-    icon: ImageVector,
-    tint: Color,
-    caption: String?,
-    contentDescription: String,
-    testTagName: String,
-    highlighted: Boolean = false,
-    highlightColor: Color = Color.White,
-    iconModifier: Modifier = Modifier,
-    onClick: () -> Unit
+private fun SodaModeSelectorSheet(
+    activeChannel: FlowChannel,
+    stageMode: StageDisplayMode,
+    shuffleEnabled: Boolean,
+    repeatOne: Boolean,
+    accentColor: Color,
+    onDismiss: () -> Unit,
+    onSelectChannel: (FlowChannel) -> Unit,
+    onSelectStageMode: (StageDisplayMode) -> Unit,
+    onToggleShuffle: () -> Unit,
+    onToggleRepeat: () -> Unit
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        IconButton(
-            onClick = onClick,
-            modifier = Modifier.testTag(testTagName)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = ObsidianSurface,
+        contentColor = InkPrimary,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 22.dp, vertical = 6.dp)
+                .padding(bottom = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(if (highlighted) highlightColor.copy(alpha = 0.20f) else GlassDark65)
-                    .border(
-                        width = 1.dp,
-                        color = if (highlighted) highlightColor.copy(alpha = 0.54f) else GlassWhite16,
-                        shape = CircleShape
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = contentDescription,
-                    tint = tint,
-                    modifier = iconModifier.size(21.dp)
-                )
-            }
-        }
-        if (caption != null) {
             Text(
-                text = caption,
-                style = MaterialTheme.typography.labelSmall,
-                color = if (highlighted) highlightColor else InkMuted
+                text = "听歌模式选择",
+                style = MaterialTheme.typography.titleLarge,
+                color = InkPrimary
             )
+
+            // Channel / Scene Selection
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "场景频道",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = InkSecondary
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    FlowChannel.entries.forEach { ch ->
+                        val selected = ch == activeChannel
+                        Box(
+                            modifier = Modifier
+                                .height(48.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (selected) accentColor.copy(alpha = 0.22f) else GlassWhite10)
+                                .border(1.dp, if (selected) accentColor else GlassWhite16, RoundedCornerShape(14.dp))
+                                .testTag("mode_channel_${ch.name}")
+                                .clickable { onSelectChannel(ch) }
+                                .padding(horizontal = 16.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = ch.label,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                ),
+                                color = if (selected) InkPrimary else InkSecondary
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Stage Visual Style
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "视觉舞台",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = InkSecondary
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    val modes = listOf(
+                        Triple(StageDisplayMode.COVER, Icons.Rounded.PhotoLibrary, "氛围封面"),
+                        Triple(StageDisplayMode.VINYL, Icons.Rounded.Album, "黑胶唱盘"),
+                        Triple(StageDisplayMode.LYRICS, Icons.Rounded.Lyrics, "沉浸歌词")
+                    )
+                    modes.forEach { (mode, icon, label) ->
+                        val selected = stageMode == mode
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (selected) accentColor.copy(alpha = 0.22f) else GlassWhite10)
+                                .border(1.dp, if (selected) accentColor else GlassWhite16, RoundedCornerShape(14.dp))
+                                .clickable { onSelectStageMode(mode) },
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = if (selected) accentColor else InkMuted,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (selected) InkPrimary else InkSecondary
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Play Order Toggles
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (shuffleEnabled) accentColor.copy(alpha = 0.20f) else GlassWhite10)
+                        .border(1.dp, if (shuffleEnabled) accentColor else GlassWhite16, RoundedCornerShape(14.dp))
+                        .clickable(onClick = onToggleShuffle),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Shuffle,
+                        contentDescription = null,
+                        tint = if (shuffleEnabled) accentColor else InkMuted,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (shuffleEnabled) "随机切歌 · 开" else "顺序播放",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (shuffleEnabled) InkPrimary else InkSecondary
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (repeatOne) accentColor.copy(alpha = 0.20f) else GlassWhite10)
+                        .border(1.dp, if (repeatOne) accentColor else GlassWhite16, RoundedCornerShape(14.dp))
+                        .clickable(onClick = onToggleRepeat),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.RepeatOne,
+                        contentDescription = null,
+                        tint = if (repeatOne) accentColor else InkMuted,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (repeatOne) "单曲循环 · 开" else "列表循环",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (repeatOne) InkPrimary else InkSecondary
+                    )
+                }
+            }
         }
     }
 }

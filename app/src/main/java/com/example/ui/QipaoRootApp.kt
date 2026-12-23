@@ -1,12 +1,16 @@
 package com.example.ui
 
 import android.Manifest
+import android.app.Activity
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -32,15 +36,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.LibraryMusic
-import androidx.compose.material.icons.outlined.PersonOutline
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
@@ -50,24 +53,27 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.R
-import com.example.core.design.liquidGlass
 import com.example.data.local.LrcParser
 import com.example.data.local.TrackEntity
 import com.example.feature.discover.DiscoverScreen
@@ -92,11 +98,11 @@ import com.example.ui.theme.SodaCyan
 import kotlinx.coroutines.delay
 
 /**
- * Commercial 4-Destination Adaptive Root Shell:
- *  - 漫游 (Flow) · 发现 (Discover) · 曲库 (Library) · 我的 (Studio)
- *  - Persistent Floating Glass Mini-Player whenever browsing outside Flow
- *  - Compact floating bottom nav bar (with explicit navigationBarsPadding) on phones,
- *    canonical left NavigationRail on tablets/foldables
+ * Soda-Music-caliber Adaptive Root Shell:
+ *  - Signature 5-slot bottom bar on phones: [发现] [曲库] (⭕ 播放/暂停) [音效] [我的]
+ *  - Canonical NavigationRail on tablets/foldables
+ *  - Persistent Floating Mini-Player when browsing Discover / Library / Studio
+ *  - Double-back-to-exit protection (2-second window) on the home player screen
  */
 @Composable
 fun QipaoRootApp(
@@ -111,6 +117,9 @@ fun QipaoRootApp(
     var showQueueSheet by remember { mutableStateOf(false) }
     var showMoreSheet by remember { mutableStateOf(false) }
     var playlistTargetTrack by remember { mutableStateOf<TrackEntity?>(null) }
+    var lastBackPressMs by remember { mutableLongStateOf(0L) }
+
+    val backExitHint = stringResource(R.string.back_exit_hint)
 
     // Non-blocking notification permission on Android 13+ for rich lockscreen controls
     val notificationLauncher = rememberLauncherForActivityResult(
@@ -137,25 +146,34 @@ fun QipaoRootApp(
         onResult = { uri -> viewModel.importMusicFolder(uri) }
     )
 
-    // System back button hierarchy: Detail -> Tab -> Flow
-    BackHandler(enabled = uiState.activeDetail != null || uiState.destination != AppDestination.FLOW) {
-        if (uiState.activeDetail != null) {
-            viewModel.closeDetail()
-        } else {
-            viewModel.selectDestination(AppDestination.FLOW)
+    // System back hierarchy with double-back-to-exit protection on the home player
+    BackHandler(enabled = true) {
+        when {
+            uiState.activeDetail != null -> viewModel.closeDetail()
+            uiState.destination != AppDestination.FLOW -> viewModel.selectDestination(AppDestination.FLOW)
+            else -> {
+                val now = System.currentTimeMillis()
+                if (now - lastBackPressMs <= 2000L) {
+                    (context as? Activity)?.finish()
+                } else {
+                    lastBackPressMs = now
+                    viewModel.showToast(backExitHint)
+                }
+            }
         }
     }
 
     LaunchedEffect(uiState.toastMessage) {
         if (uiState.toastMessage != null) {
-            delay(2600L)
+            delay(2100L)
             viewModel.clearToast()
         }
     }
 
     val activeTrack = uiState.currentTrack
     val accentColor = activeTrack?.let { Color(it.accentColor) } ?: SodaCyan
-    val showMiniPlayer = activeTrack != null && (uiState.destination != AppDestination.FLOW || uiState.activeDetail != null)
+    val isOnPlayer = uiState.destination == AppDestination.FLOW && uiState.activeDetail == null
+    val showMiniPlayer = activeTrack != null && !isOnPlayer
 
     val activeLyricHint = remember(activeTrack?.id, activeTrack?.lrcContent, uiState.positionMs) {
         val lines = LrcParser.parse(activeTrack?.lrcContent)
@@ -176,7 +194,7 @@ fun QipaoRootApp(
             bassEnergy = telemetry.bassEnergy,
             vocalEnergy = telemetry.vocalEnergy,
             isPlaying = uiState.isPlaying,
-            dimmedForBrowse = uiState.destination != AppDestination.FLOW || uiState.activeDetail != null
+            dimmedForBrowse = !isOnPlayer
         )
 
         Row(modifier = Modifier.fillMaxSize()) {
@@ -189,7 +207,7 @@ fun QipaoRootApp(
             }
 
             Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                val navBarHeight = if (isWideScreen) 16.dp else 76.dp
+                val navBarHeight = if (isWideScreen) 16.dp else 64.dp
                 val browseBottomClearance = navBarHeight + (if (showMiniPlayer) 78.dp else 8.dp)
 
                 val detail = uiState.activeDetail
@@ -218,12 +236,15 @@ fun QipaoRootApp(
                                 onSelectChannel = viewModel::selectFlowChannel,
                                 onCycleStageMode = viewModel::cycleStageMode,
                                 onSetStageMode = viewModel::setStageMode,
+                                onToggleShuffle = viewModel::toggleShuffle,
+                                onToggleRepeat = viewModel::toggleRepeatMode,
                                 onPageSettled = viewModel::onVerticalPageSettled,
                                 onTogglePlayPause = viewModel::togglePlayPause,
                                 onSeekTo = viewModel::seekTo,
                                 onToggleFavorite = viewModel::toggleFavorite,
                                 onDoubleTapHeart = viewModel::markFavoriteTrue,
                                 onOpenDspSheet = { showDspConsole = true },
+                                onOpenSearch = { viewModel.selectDestination(AppDestination.DISCOVER) },
                                 onOpenAddToPlaylist = { playlistTargetTrack = it },
                                 onOpenQueueSheet = { showQueueSheet = true },
                                 onOpenMoreSheet = { showMoreSheet = true }
@@ -280,11 +301,14 @@ fun QipaoRootApp(
                     }
                 }
 
-                // Bottom Overlay Stack: Persistent Mini-Player + Commercial 4-Tab Glass Navigation Bar
+                // Bottom Overlay Stack: Persistent Mini-Player + Iconic Soda 5-Slot Bottom Bar
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
+                        .background(
+                            if (isOnPlayer) Color(0xCC06080E) else Color(0xF0080A12)
+                        )
                         .navigationBarsPadding(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -310,30 +334,40 @@ fun QipaoRootApp(
                     }
 
                     if (!isWideScreen) {
-                        CommercialBottomNavBar(
+                        SodaBottomNavBar(
                             current = uiState.destination,
+                            isOnPlayer = isOnPlayer,
+                            isPlaying = uiState.isPlaying,
+                            isDspActive = dspConfig.isEffectivelyActive,
                             accentColor = accentColor,
-                            isFlowTransparent = uiState.destination == AppDestination.FLOW && uiState.activeDetail == null,
-                            onSelect = viewModel::selectDestination
+                            onSelectDestination = viewModel::selectDestination,
+                            onCenterAction = {
+                                if (isOnPlayer) {
+                                    viewModel.togglePlayPause()
+                                } else {
+                                    viewModel.selectDestination(AppDestination.FLOW)
+                                }
+                            },
+                            onOpenDspConsole = { showDspConsole = true }
                         )
                     }
                 }
 
-                // Floating Transient Status Toast Pill
+                // Floating Transient Status / Double-Back Exit Toast Pill
                 androidx.compose.animation.AnimatedVisibility(
                     visible = uiState.toastMessage != null,
                     enter = fadeIn(tween(180)),
                     exit = fadeOut(tween(240)),
                     modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .statusBarsPadding()
-                        .padding(top = 66.dp)
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = navBarHeight + 54.dp)
                 ) {
                     Box(
                         modifier = Modifier
                             .clip(CircleShape)
                             .background(GlassDark82)
-                            .border(1.dp, accentColor.copy(alpha = 0.55f), CircleShape)
+                            .border(1.dp, accentColor.copy(alpha = 0.50f), CircleShape)
                             .padding(horizontal = 18.dp, vertical = 10.dp)
                     ) {
                         Text(
@@ -404,64 +438,162 @@ fun QipaoRootApp(
     }
 }
 
+/**
+ * Iconic Soda-Music 5-slot typographic bottom bar:
+ *   [发现]  [曲库]  ( ⏸ / ▶ )  [音效]  [我的]
+ */
 @Composable
-private fun CommercialBottomNavBar(
+private fun SodaBottomNavBar(
     current: AppDestination,
+    isOnPlayer: Boolean,
+    isPlaying: Boolean,
+    isDspActive: Boolean,
     accentColor: Color,
-    isFlowTransparent: Boolean,
-    onSelect: (AppDestination) -> Unit
+    onSelectDestination: (AppDestination) -> Unit,
+    onCenterAction: () -> Unit,
+    onOpenDspConsole: () -> Unit
 ) {
-    val navItems = listOf(
-        Triple(AppDestination.FLOW, Icons.Rounded.AutoAwesome to Icons.Rounded.AutoAwesome, stringResource(R.string.nav_flow)),
-        Triple(AppDestination.DISCOVER, Icons.Rounded.Explore to Icons.Outlined.Explore, stringResource(R.string.nav_discover)),
-        Triple(AppDestination.LIBRARY, Icons.Rounded.LibraryMusic to Icons.Outlined.LibraryMusic, stringResource(R.string.nav_library)),
-        Triple(AppDestination.STUDIO, Icons.Rounded.Person to Icons.Outlined.PersonOutline, stringResource(R.string.nav_studio))
+    val haptic = LocalHapticFeedback.current
+    val centerScale by animateFloatAsState(
+        targetValue = if (isOnPlayer) 1.0f else 0.92f,
+        animationSpec = spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium),
+        label = "soda_center_play_scale"
     )
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 6.dp)
             .height(62.dp)
-            .liquidGlass(
-                shape = RoundedCornerShape(31.dp),
-                containerColor = if (isFlowTransparent) Color(0x990A0D16) else Color(0xD90E121D),
-                accentTint = accentColor,
-                highlightAlpha = 0.22f
-            )
             .padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceEvenly
     ) {
-        navItems.forEach { (dest, icons, label) ->
-            val selected = current == dest
-            Column(
+        SodaTextNavItem(
+            label = stringResource(R.string.nav_discover),
+            selected = !isOnPlayer && current == AppDestination.DISCOVER,
+            testTagName = "bottom_nav_DISCOVER",
+            onClick = { onSelectDestination(AppDestination.DISCOVER) },
+            modifier = Modifier.weight(1f)
+        )
+
+        SodaTextNavItem(
+            label = stringResource(R.string.nav_library),
+            selected = !isOnPlayer && current == AppDestination.LIBRARY,
+            testTagName = "bottom_nav_LIBRARY",
+            onClick = { onSelectDestination(AppDestination.LIBRARY) },
+            modifier = Modifier.weight(1f)
+        )
+
+        // Center iconic circular white-ring Play/Pause & Return-to-Player hero button
+        Box(
+            modifier = Modifier
+                .weight(1.1f)
+                .height(54.dp)
+                .testTag("bottom_nav_FLOW")
+                .clickable {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onCenterAction()
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
                 modifier = Modifier
-                    .weight(1f)
-                    .height(52.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(if (selected) accentColor.copy(alpha = 0.16f) else Color.Transparent)
-                    .testTag("bottom_nav_${dest.name}")
-                    .clickable { onSelect(dest) },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Icon(
-                    imageVector = if (selected) icons.first else icons.second,
-                    contentDescription = label,
-                    tint = if (selected) accentColor else InkMuted,
-                    modifier = Modifier.size(21.dp)
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                    .size(44.dp)
+                    .scale(centerScale)
+                    .clip(CircleShape)
+                    .background(
+                        if (isOnPlayer) Color.White.copy(alpha = 0.08f)
+                        else accentColor.copy(alpha = 0.14f)
+                    )
+                    .border(
+                        width = if (isOnPlayer) 2.dp else 1.5.dp,
+                        color = if (isOnPlayer) Color.White else accentColor.copy(alpha = 0.85f),
+                        shape = CircleShape
                     ),
-                    color = if (selected) InkPrimary else InkMuted
+                contentAlignment = Alignment.Center
+            ) {
+                val centerIcon = when {
+                    !isOnPlayer && isPlaying -> Icons.Rounded.GraphicEq
+                    !isOnPlayer -> Icons.Rounded.MusicNote
+                    isPlaying -> Icons.Rounded.Pause
+                    else -> Icons.Rounded.PlayArrow
+                }
+                Icon(
+                    imageVector = centerIcon,
+                    contentDescription = stringResource(R.string.cd_play_pause),
+                    tint = if (isOnPlayer) Color.White else accentColor,
+                    modifier = Modifier.size(24.dp)
                 )
             }
         }
+
+        // Direct Acoustic Mastering Console shortcut slot ("音效")
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(52.dp)
+                .clip(CircleShape)
+                .testTag("bottom_nav_DSP")
+                .clickable(onClick = onOpenDspConsole),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.nav_dsp),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium
+                    ),
+                    color = if (isDspActive) InkPrimary.copy(alpha = 0.90f) else InkMuted
+                )
+                if (isDspActive) {
+                    Box(
+                        modifier = Modifier
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(accentColor)
+                    )
+                }
+            }
+        }
+
+        SodaTextNavItem(
+            label = stringResource(R.string.nav_studio),
+            selected = !isOnPlayer && current == AppDestination.STUDIO,
+            testTagName = "bottom_nav_STUDIO",
+            onClick = { onSelectDestination(AppDestination.STUDIO) },
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun SodaTextNavItem(
+    label: String,
+    selected: Boolean,
+    testTagName: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .height(52.dp)
+            .clip(CircleShape)
+            .testTag(testTagName)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontSize = 15.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+            ),
+            color = if (selected) InkPrimary else InkMuted
+        )
     }
 }
 
@@ -472,7 +604,7 @@ private fun AdaptiveSideRail(
     onSelect: (AppDestination) -> Unit
 ) {
     val items = listOf(
-        Triple(AppDestination.FLOW, Icons.Rounded.AutoAwesome, stringResource(R.string.nav_flow)),
+        Triple(AppDestination.FLOW, Icons.Rounded.MusicNote, stringResource(R.string.nav_flow)),
         Triple(AppDestination.DISCOVER, Icons.Rounded.Explore, stringResource(R.string.nav_discover)),
         Triple(AppDestination.LIBRARY, Icons.Rounded.LibraryMusic, stringResource(R.string.nav_library)),
         Triple(AppDestination.STUDIO, Icons.Rounded.Person, stringResource(R.string.nav_studio))
