@@ -306,8 +306,10 @@ fun TrackInspectorAndControlsSheet(
     repeatOne: Boolean,
     playbackSpeed: Float,
     sleepTimerRemainingSec: Int?,
+    downloadProgress: Float? = null,
     accentColor: Color,
     onDismiss: () -> Unit,
+    onDownloadTrack: (TrackEntity) -> Unit = {},
     onToggleRepeat: () -> Unit,
     onSelectSpeed: (Float) -> Unit,
     onSelectSleepMinutes: (Int?) -> Unit
@@ -325,7 +327,7 @@ fun TrackInspectorAndControlsSheet(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Audio Technical Inspector Panel
             if (track != null) {
@@ -349,10 +351,53 @@ fun TrackInspectorAndControlsSheet(
                         SpecColumn("时长", formatDurationMs(track.durationMs))
                     }
                     Text(
-                        text = "信号链: 16-bit PCM → ${if (dspConfig.isEffectivelyActive) "${dspConfig.preset.title} (${dspConfig.outputDevice.label}) → Soft Limiter" else "Unity Bypass Direct"}",
+                        text = "信号链: 64-bit 内部母带 → ${if (dspConfig.isEffectivelyActive) "${dspConfig.preset.title} (${dspConfig.outputDevice.label}) → TPDF 16-bit PCM" else "Unity Bypass Direct"}",
                         style = MaterialTheme.typography.labelSmall,
                         color = accentColor.copy(alpha = 0.9f)
                     )
+                }
+
+                // One-tap MediaStore Offline Download Row for online tracks
+                if (track.isOnline) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(GlassWhite10)
+                            .border(
+                                1.dp,
+                                if (track.isDownloaded) accentColor.copy(alpha = 0.45f) else GlassWhite16,
+                                RoundedCornerShape(16.dp)
+                            )
+                            .testTag("sheet_download_track_btn")
+                            .clickable { onDownloadTrack(track) }
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = when {
+                                    track.isDownloaded -> "已离线下载至本机"
+                                    downloadProgress != null -> "正在下载 (${(downloadProgress * 100).toInt()}%)…"
+                                    else -> "下载到本地音乐目录"
+                                },
+                                style = MaterialTheme.typography.titleMedium,
+                                color = InkPrimary
+                            )
+                            Text(
+                                text = "保存至系统 Music/汽泡音乐/ · 离线可播",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = InkSecondary
+                            )
+                        }
+                        Text(
+                            text = if (track.isDownloaded) "已完成" else "下载",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = accentColor
+                        )
+                    }
                 }
             }
 
@@ -376,7 +421,7 @@ fun TrackInspectorAndControlsSheet(
                         contentDescription = null,
                         tint = accentColor
                     )
-                    Text(if (repeatOne) "单曲循环" else "频道漫游循环", style = MaterialTheme.typography.titleMedium, color = InkPrimary)
+                    Text(if (repeatOne) "单曲循环" else "列表循环", style = MaterialTheme.typography.titleMedium, color = InkPrimary)
                 }
                 Text(if (repeatOne) "ONE" else "ALL", style = MaterialTheme.typography.labelMedium, color = accentColor)
             }

@@ -51,6 +51,28 @@ fun TrackArtworkImage(
                 modifier = modifier
             )
         }
+        !track.coverUrl.isNullOrBlank() -> {
+            Box(
+                modifier = modifier.background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            Color(track.primaryColor),
+                            Color(track.secondaryColor)
+                        )
+                    )
+                )
+            ) {
+                AsyncImage(
+                    model = ImageRequest.Builder(LocalContext.current)
+                        .data(track.coverUrl)
+                        .crossfade(360)
+                        .build(),
+                    contentDescription = contentDescription,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize()
+                )
+            }
+        }
         bundledResId != null -> {
             Image(
                 painter = painterResource(id = bundledResId),

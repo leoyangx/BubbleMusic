@@ -22,44 +22,58 @@ val JakartaFontFamily = FontFamily(
     Font(R.font.plus_jakarta_sans, FontWeight.Bold)
 )
 
+// Reserved strictly for tabular numbers: playback timestamps, chart ranks, listening time counters
 val JetBrainsMonoFamily = FontFamily(
     Font(R.font.jetbrains_mono, FontWeight.Normal),
     Font(R.font.jetbrains_mono, FontWeight.Medium),
     Font(R.font.jetbrains_mono, FontWeight.SemiBold)
 )
 
+val TabularMetaStyle = TextStyle(
+    fontFamily = JetBrainsMonoFamily,
+    fontWeight = FontWeight.Medium,
+    fontSize = 11.5.sp,
+    lineHeight = 16.sp,
+    letterSpacing = 0.2.sp,
+    fontFeatureSettings = "tnum"
+)
+
 val QipaoTypography = Typography(
+    // Hero Page Titles ("发现", "榜单", "曲库")
     displaySmall = TextStyle(
         fontFamily = OutfitFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 30.sp,
-        lineHeight = 36.sp,
-        letterSpacing = (-0.5).sp
+        fontSize = 28.sp,
+        lineHeight = 34.sp,
+        letterSpacing = (-0.4).sp
     ),
     headlineMedium = TextStyle(
         fontFamily = OutfitFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 24.sp,
+        fontSize = 23.sp,
         lineHeight = 30.sp,
-        letterSpacing = (-0.3).sp
+        letterSpacing = (-0.25).sp
     ),
     headlineSmall = TextStyle(
         fontFamily = OutfitFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 20.sp,
-        lineHeight = 26.sp,
-        letterSpacing = (-0.2).sp
+        fontWeight = FontWeight.Bold,
+        fontSize = 19.sp,
+        lineHeight = 25.sp,
+        letterSpacing = (-0.15).sp
     ),
+    // Section Titles
     titleLarge = TextStyle(
         fontFamily = OutfitFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 18.sp,
-        lineHeight = 24.sp
+        fontWeight = FontWeight.Bold,
+        fontSize = 19.sp,
+        lineHeight = 25.sp,
+        letterSpacing = (-0.1).sp
     ),
+    // Track Title / Card Title
     titleMedium = TextStyle(
         fontFamily = JakartaFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 15.sp,
+        fontSize = 15.5.sp,
         lineHeight = 21.sp
     ),
     bodyLarge = TextStyle(
@@ -68,31 +82,33 @@ val QipaoTypography = Typography(
         fontSize = 15.sp,
         lineHeight = 22.sp
     ),
+    // Track Subtitle / Artist
     bodyMedium = TextStyle(
         fontFamily = JakartaFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 13.sp,
-        lineHeight = 19.sp
+        fontSize = 12.5.sp,
+        lineHeight = 18.sp
     ),
+    // Action Pills & Tab Labels (clean sans-serif, never monospaced code font)
     labelLarge = TextStyle(
         fontFamily = JakartaFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 13.sp,
+        fontSize = 13.5.sp,
         lineHeight = 18.sp,
-        letterSpacing = 0.2.sp
+        letterSpacing = 0.sp
     ),
     labelMedium = TextStyle(
-        fontFamily = JetBrainsMonoFamily,
+        fontFamily = JakartaFontFamily,
         fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 15.sp,
-        letterSpacing = 0.5.sp
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.sp
     ),
     labelSmall = TextStyle(
-        fontFamily = JetBrainsMonoFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 10.sp,
+        fontFamily = JakartaFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 10.5.sp,
         lineHeight = 14.sp,
-        letterSpacing = 0.6.sp
+        letterSpacing = 0.1.sp
     )
 )

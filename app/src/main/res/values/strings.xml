@@ -4,6 +4,7 @@
     <!-- Primary Navigation -->
     <string name="nav_flow">音乐</string>
     <string name="nav_discover">发现</string>
+    <string name="nav_charts">榜单</string>
     <string name="nav_library">曲库</string>
     <string name="nav_dsp">音效</string>
     <string name="nav_studio">我的</string>
@@ -32,6 +33,8 @@
     <string name="search_placeholder">搜索本地曲目、艺人、专辑…</string>
     <string name="import_files">导入单曲</string>
     <string name="import_folder">导入文件夹</string>
+    <string name="refresh_local">刷新本地</string>
+    <string name="cd_refresh">自动刷新本地曲库</string>
     <string name="tab_tracks">单曲</string>
     <string name="tab_playlists">歌单</string>
     <string name="tab_albums">专辑</string>
@@ -45,6 +48,13 @@
     <string name="play_all">播放全部</string>
     <string name="empty_library_title">导入你的私人无损曲库</string>
     <string name="empty_library_hint">零权限本地直解 FLAC · WAV · MP3 · M4A 与 .lrc 歌词</string>
+
+    <!-- Floating Desktop Lyrics -->
+    <string name="floating_lyrics">桌面悬浮歌词</string>
+    <string name="floating_lyrics_permission_title">开启悬浮窗权限</string>
+    <string name="floating_lyrics_permission_desc">允许「汽泡音乐」在其他应用上层显示后，即可在桌面与其他应用中实时同步显示极简悬浮歌词。</string>
+    <string name="floating_lyrics_go_settings">前往开启</string>
+    <string name="cd_floating_lyrics_lock">锁定或解锁桌面悬浮歌词</string>
 
     <!-- Content Descriptions -->
     <string name="cd_play_pause">播放或暂停</string>

@@ -3,6 +3,11 @@ package com.example.data.local
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
+object TrackSource {
+    const val LOCAL = "LOCAL"
+    const val ONLINE = "ONLINE"
+}
+
 @Entity(tableName = "tracks")
 data class TrackEntity(
     @PrimaryKey val id: String,
@@ -10,7 +15,7 @@ data class TrackEntity(
     val title: String,
     val artist: String,
     val album: String,
-    val moodTag: String,               // e.g. "深夜微醺", "律动派对", "纯净人声", "空间氛围"
+    val moodTag: String,
     val durationMs: Long,
     val artworkPath: String?,
     val bundledArtworkRes: String?,
@@ -25,8 +30,16 @@ data class TrackEntity(
     val isBuiltIn: Boolean = false,
     val playCount: Int = 0,
     val lastPlayedAt: Long = 0L,
-    val addedAt: Long = System.currentTimeMillis()
-)
+    val addedAt: Long = System.currentTimeMillis(),
+    val sourceType: String = TrackSource.LOCAL,
+    val onlineId: Long? = null,
+    val coverUrl: String? = null,
+    val localCachePath: String? = null,
+    val isDownloaded: Boolean = false
+) {
+    val isOnline: Boolean get() = sourceType == TrackSource.ONLINE
+    val hasLocalFile: Boolean get() = !isOnline || (isDownloaded && !localCachePath.isNullOrBlank())
+}
 
 @Entity(tableName = "playlists")
 data class PlaylistEntity(
@@ -51,6 +64,12 @@ data class ListeningStatsEntity(
     @PrimaryKey val id: Int = 1,
     val totalListeningSeconds: Long = 0L,
     val totalTrackPlays: Int = 0
+)
+
+@Entity(tableName = "search_history")
+data class SearchHistoryEntity(
+    @PrimaryKey val keyword: String,
+    val searchedAt: Long = System.currentTimeMillis()
 )
 
 data class PlaylistSummary(

@@ -8,10 +8,11 @@ import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.documentfile.provider.DocumentFile
 import androidx.palette.graphics.Palette
-import com.example.R
+import com.example.data.local.DspPreferencesStore
 import com.example.data.local.ListeningStatsEntity
 import com.example.data.local.MusicDao
 import com.example.data.local.PlaylistEntity
@@ -21,6 +22,7 @@ import com.example.data.local.TrackEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -28,9 +30,17 @@ import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.UUID
 
+data class LocalSyncResult(
+    val addedCount: Int = 0,
+    val removedCount: Int = 0,
+    val updatedLrcCount: Int = 0,
+    val hasAuthorizedFolders: Boolean = false
+)
+
 class MusicRepository(
     private val context: Context,
-    private val dao: MusicDao
+    private val dao: MusicDao,
+    private val dspPrefs: DspPreferencesStore? = null
 ) {
     val allTracks: Flow<List<TrackEntity>> = dao.observeAllTracks()
 
@@ -57,144 +67,19 @@ class MusicRepository(
 
     suspend fun ensureSeeded() = withContext(Dispatchers.IO) {
         dao.ensureStatsRow()
-        if (dao.countTracks() > 0) return@withContext
-
-        val pkg = context.packageName
-        val tracks = listOf(
-            TrackEntity(
-                id = "builtin_midnight_pulse",
-                uriString = "${ContentResolver.SCHEME_ANDROID_RESOURCE}://$pkg/${R.raw.track_midnight_pulse}",
-                title = "霓虹雨夜 · Midnight Pulse",
-                artist = "Soda Acoustic Lab",
-                album = "Midnight Neon Sessions",
-                moodTag = "律动派对",
-                durationMs = 16_550L,
-                artworkPath = null,
-                bundledArtworkRes = "img_cover_midnight_pulse_1797947009589",
-                formatBadge = "MASTER · 44.1kHz",
-                sampleRateHz = 44100,
-                bitrateKbps = 192,
-                lrcContent = """
-                    [00:00.20]雨落霓虹街角 · 低频脉动渐起
-                    [00:03.90]68Hz 下潜低音与二次谐波唤醒空间
-                    [00:08.00]M/S 立体声场展开 · 电子粒子环绕耳畔
-                    [00:12.10]点击母带图标 · 长按即刻对比原始干声
-                """.trimIndent(),
-                primaryColor = 0xFF0A244D.toInt(),
-                secondaryColor = 0xFF0E6C85.toInt(),
-                accentColor = 0xFF47F2D9.toInt(),
-                isFavorite = true,
-                isBuiltIn = true,
-                addedAt = 4000L
-            ),
-            TrackEntity(
-                id = "builtin_velvet_horizon",
-                uriString = "${ContentResolver.SCHEME_ANDROID_RESOURCE}://$pkg/${R.raw.track_velvet_horizon}",
-                title = "绯红地平线 · Velvet Horizon",
-                artist = "Luna Synth Collective",
-                album = "Twilight Mirage",
-                moodTag = "纯净人声",
-                durationMs = 17_770L,
-                artworkPath = null,
-                bundledArtworkRes = "img_cover_velvet_horizon_1797950850065",
-                formatBadge = "MASTER · 44.1kHz",
-                sampleRateHz = 44100,
-                bitrateKbps = 192,
-                lrcContent = """
-                    [00:00.20]暮色漫过镜面湖 · 弦月浮于玫瑰云海
-                    [00:04.40]1.85kHz 频段提纯 · 温暖合成器唱腔贴耳呈现
-                    [00:08.80]240Hz 精确消闷 · 每一拍律动都干净通透
-                    [00:13.20]上下滑动即可漫游下一段沉浸声景
-                """.trimIndent(),
-                primaryColor = 0xFF3A163D.toInt(),
-                secondaryColor = 0xFF8B2E67.toInt(),
-                accentColor = 0xFFFF7EB6.toInt(),
-                isFavorite = true,
-                isBuiltIn = true,
-                addedAt = 3000L
-            ),
-            TrackEntity(
-                id = "builtin_amber_velvet",
-                uriString = "${ContentResolver.SCHEME_ANDROID_RESOURCE}://$pkg/${R.raw.track_amber_velvet}",
-                title = "琥珀微醺 · Amber Velvet",
-                artist = "Kyoto Rhodes Trio",
-                album = "Golden Hour Tape",
-                moodTag = "深夜微醺",
-                durationMs = 16_740L,
-                artworkPath = null,
-                bundledArtworkRes = "img_cover_amber_velvet_1797947010846",
-                formatBadge = "MASTER · 44.1kHz",
-                sampleRateHz = 44100,
-                bitrateKbps = 192,
-                lrcContent = """
-                    [00:00.20]落日穿透压花玻璃 · 温暖电钢缓慢流淌
-                    [00:04.10]电子管模拟暖色染色 · 柔和抚平高频毛刺
-                    [00:08.40]尝试切换黑胶唱机视图 · 感受唱针落盘瞬间
-                    [00:12.60]深夜独处 · 让声音包裹整个房间
-                """.trimIndent(),
-                primaryColor = 0xFF4A250E.toInt(),
-                secondaryColor = 0xFF9E5118.toInt(),
-                accentColor = 0xFFFFBE6B.toInt(),
-                isFavorite = false,
-                isBuiltIn = true,
-                addedAt = 2000L
-            ),
-            TrackEntity(
-                id = "builtin_aurora_drift",
-                uriString = "${ContentResolver.SCHEME_ANDROID_RESOURCE}://$pkg/${R.raw.track_aurora_drift}",
-                title = "极光漫游 · Aurora Drift",
-                artist = "Nordic Air Ensemble",
-                album = "Twilight Mirage",
-                moodTag = "空间氛围",
-                durationMs = 19_200L,
-                artworkPath = null,
-                bundledArtworkRes = "img_cover_aurora_drift_1797947012923",
-                formatBadge = "MASTER · 44.1kHz",
-                sampleRateHz = 44100,
-                bitrateKbps = 192,
-                lrcContent = """
-                    [00:00.20]极光垂落黑曜冰湖 · 晶莹竖琴左右穿梭
-                    [00:04.80]12kHz 空气感高架均衡 · 点亮高频丝绸光泽
-                    [00:09.60]开启全景沉浸模式 · 感受无边界立体声场
-                    [00:14.40]动态响度与软限幅 · 丰沛澎湃且永不破音
-                """.trimIndent(),
-                primaryColor = 0xFF0E2B3B.toInt(),
-                secondaryColor = 0xFF2F1E5C.toInt(),
-                accentColor = 0xFF56F2C5.toInt(),
-                isFavorite = false,
-                isBuiltIn = true,
-                addedAt = 1000L
-            )
-        )
-        dao.insertTracks(tracks)
-
-        if (dao.countPlaylists() == 0) {
-            val pl1 = PlaylistEntity(
-                id = "pl_late_night",
-                name = "深夜微醺电台",
-                description = "城市夜色与温暖模拟质感",
-                createdAt = System.currentTimeMillis()
-            )
-            val pl2 = PlaylistEntity(
-                id = "pl_hifi_master",
-                name = "母带声学试音精选",
-                description = "涵盖低频下潜、人声提纯与全景声场测试",
-                createdAt = System.currentTimeMillis() - 1000L
-            )
-            dao.insertPlaylist(pl1)
-            dao.insertPlaylist(pl2)
-            dao.insertPlaylistRef(PlaylistTrackCrossRef(pl1.id, "builtin_amber_velvet", 1L))
-            dao.insertPlaylistRef(PlaylistTrackCrossRef(pl1.id, "builtin_velvet_horizon", 2L))
-            dao.insertPlaylistRef(PlaylistTrackCrossRef(pl2.id, "builtin_midnight_pulse", 1L))
-            dao.insertPlaylistRef(PlaylistTrackCrossRef(pl2.id, "builtin_aurora_drift", 2L))
-            dao.insertPlaylistRef(PlaylistTrackCrossRef(pl2.id, "builtin_velvet_horizon", 3L))
-        }
+        // Purge any legacy built-in demo tracks & test playlists so the library stays 100% pure user music
+        dao.deleteDemoPlaylistRefs()
+        dao.deleteDemoPlaylists()
+        dao.deleteBuiltInTracks()
     }
 
     suspend fun importAudioUris(uris: List<Uri>): Int = withContext(Dispatchers.IO) {
+        val existingById = dao.getAllLocalTracks().associateBy { it.id }
         val imported = mutableListOf<TrackEntity>()
         for (uri in uris) {
             takePersistablePermissionSafe(uri)
+            val trackId = "local_" + sha256Short(uri.toString())
+            if (existingById.containsKey(trackId)) continue
             extractTrackMetadata(uri, sidecarLrc = null)?.let { imported.add(it) }
         }
         if (imported.isNotEmpty()) {
@@ -205,7 +90,87 @@ class MusicRepository(
 
     suspend fun importMusicFolder(treeUri: Uri): Int = withContext(Dispatchers.IO) {
         takePersistablePermissionSafe(treeUri)
-        val rootDoc = DocumentFile.fromTreeUri(context, treeUri) ?: return@withContext 0
+        dspPrefs?.addAuthorizedFolder(treeUri.toString())
+        val existingById = dao.getAllLocalTracks().associateBy { it.id }.toMutableMap()
+        val scanResult = scanSingleFolderIncremental(treeUri, existingById)
+        if (scanResult.first.isNotEmpty()) {
+            dao.insertTracks(scanResult.first)
+        }
+        scanResult.first.size
+    }
+
+    /**
+     * Zero-permission local library auto-sync:
+     * 1. Verifies every local track URI still exists & is readable; automatically purges deleted files
+     *    along with their playlist cross-references and cached cover thumbnails.
+     * 2. Incrementally rescans all previously authorized SAF music folders for newly added audio & .lrc files
+     *    while preserving user favorites and play history.
+     */
+    suspend fun refreshLocalLibrary(): LocalSyncResult = withContext(Dispatchers.IO) {
+        val existingLocal = dao.getAllLocalTracks()
+        val survivingById = mutableMapOf<String, TrackEntity>()
+        var removedCount = 0
+
+        for (track in existingLocal) {
+            if (isLocalTrackStillReadable(track.uriString)) {
+                survivingById[track.id] = track
+            } else {
+                dao.deleteRefsForTrack(track.id)
+                dao.deleteTrackById(track.id)
+                track.artworkPath?.let { path ->
+                    try { File(path).delete() } catch (_: Throwable) {}
+                }
+                removedCount++
+            }
+        }
+
+        val folderUriStrings = linkedSetOf<String>()
+        try {
+            dspPrefs?.authorizedFoldersFlow?.first()?.let { folderUriStrings.addAll(it) }
+        } catch (_: Throwable) {
+        }
+        try {
+            context.contentResolver.persistedUriPermissions
+                .filter { it.isReadPermission && DocumentsContract.isTreeUri(it.uri) }
+                .forEach { folderUriStrings.add(it.uri.toString()) }
+        } catch (_: Throwable) {
+        }
+
+        val newlyImported = mutableListOf<TrackEntity>()
+        var updatedLrcCount = 0
+
+        for (folderStr in folderUriStrings) {
+            val treeUri = try { Uri.parse(folderStr) } catch (_: Throwable) { continue }
+            val (added, lrcUpdated) = scanSingleFolderIncremental(treeUri, survivingById)
+            newlyImported.addAll(added)
+            updatedLrcCount += lrcUpdated
+        }
+
+        if (newlyImported.isNotEmpty()) {
+            dao.insertTracks(newlyImported)
+        }
+
+        LocalSyncResult(
+            addedCount = newlyImported.size,
+            removedCount = removedCount,
+            updatedLrcCount = updatedLrcCount,
+            hasAuthorizedFolders = folderUriStrings.isNotEmpty()
+        )
+    }
+
+    private suspend fun scanSingleFolderIncremental(
+        treeUri: Uri,
+        existingById: MutableMap<String, TrackEntity>
+    ): Pair<List<TrackEntity>, Int> {
+        val rootDoc = try {
+            DocumentFile.fromTreeUri(context, treeUri)
+        } catch (_: Throwable) {
+            null
+        } ?: return emptyList<TrackEntity>() to 0
+
+        if (!rootDoc.exists() || !rootDoc.canRead()) {
+            return emptyList<TrackEntity>() to 0
+        }
 
         val audioFiles = mutableListOf<DocumentFile>()
         val lrcMap = mutableMapOf<String, Uri>()
@@ -228,18 +193,56 @@ class MusicRepository(
         }
         scan(rootDoc, 0)
 
-        val imported = mutableListOf<TrackEntity>()
+        val added = mutableListOf<TrackEntity>()
+        var lrcUpdated = 0
+
         for (doc in audioFiles) {
+            val uri = doc.uri
+            val trackId = "local_" + sha256Short(uri.toString())
             val base = doc.name.orEmpty().substringBeforeLast('.').lowercase()
+            val existing = existingById[trackId]
+
+            if (existing != null) {
+                if (existing.lrcContent.isNullOrBlank()) {
+                    val lrcText = lrcMap[base]?.let { readTextSafe(it) }
+                    if (!lrcText.isNullOrBlank()) {
+                        dao.updateTrackLrc(existing.id, lrcText)
+                        existingById[trackId] = existing.copy(lrcContent = lrcText)
+                        lrcUpdated++
+                    }
+                }
+                continue
+            }
+
             val lrcText = lrcMap[base]?.let { readTextSafe(it) }
-            extractTrackMetadata(doc.uri, sidecarLrc = lrcText, fallbackName = doc.name)?.let {
-                imported.add(it)
+            extractTrackMetadata(uri, sidecarLrc = lrcText, fallbackName = doc.name)?.let { entity ->
+                added.add(entity)
+                existingById[entity.id] = entity
             }
         }
-        if (imported.isNotEmpty()) {
-            dao.insertTracks(imported)
+
+        return added to lrcUpdated
+    }
+
+    private fun isLocalTrackStillReadable(uriString: String): Boolean {
+        return try {
+            val uri = Uri.parse(uriString)
+            if (uri.scheme == ContentResolver.SCHEME_ANDROID_RESOURCE) return true
+            if (uri.scheme == ContentResolver.SCHEME_FILE) {
+                val path = uri.path ?: return false
+                val file = File(path)
+                return file.exists() && file.canRead() && file.length() > 0L
+            }
+            val doc = try { DocumentFile.fromSingleUri(context, uri) } catch (_: Throwable) { null }
+            if (doc != null && !doc.exists()) {
+                return false
+            }
+            context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { afd ->
+                afd.length != 0L
+            } ?: false
+        } catch (_: Throwable) {
+            false
         }
-        imported.size
     }
 
     suspend fun toggleFavorite(trackId: String, favorite: Boolean) {
@@ -247,6 +250,7 @@ class MusicRepository(
     }
 
     suspend fun removeTrack(trackId: String) {
+        dao.deleteRefsForTrack(trackId)
         dao.deleteTrackById(trackId)
     }
 
@@ -277,6 +281,31 @@ class MusicRepository(
         dao.ensureStatsRow()
         dao.incrementPlayCount(trackId, System.currentTimeMillis())
         dao.incrementTotalPlays()
+    }
+
+    val searchHistory: Flow<List<com.example.data.local.SearchHistoryEntity>> = dao.observeSearchHistory()
+
+    suspend fun upsertTrack(track: TrackEntity) {
+        dao.insertTrack(track)
+    }
+
+    suspend fun saveSearchKeyword(keyword: String) {
+        val clean = keyword.trim()
+        if (clean.isEmpty()) return
+        dao.upsertSearchHistory(
+            com.example.data.local.SearchHistoryEntity(
+                keyword = clean,
+                searchedAt = System.currentTimeMillis()
+            )
+        )
+    }
+
+    suspend fun deleteSearchKeyword(keyword: String) {
+        dao.deleteSearchKeyword(keyword)
+    }
+
+    suspend fun clearSearchHistory() {
+        dao.clearSearchHistory()
     }
 
     suspend fun addListeningSeconds(seconds: Long) {
