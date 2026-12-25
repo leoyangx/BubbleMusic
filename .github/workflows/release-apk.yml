@@ -33,8 +33,18 @@ jobs:
 
       - name: Prepare signing keystore
         run: |
-          if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
-            base64 -d debug.keystore.base64 > debug.keystore
+          if [ ! -f debug.keystore ]; then
+            if [ -f debug.keystore.base64 ]; then
+              base64 -d debug.keystore.base64 > debug.keystore
+            else
+              keytool -genkeypair -v \
+                -keystore debug.keystore \
+                -storepass android \
+                -alias androiddebugkey \
+                -keypass android \
+                -keyalg RSA -keysize 2048 -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
           fi
           chmod +x gradlew
 
@@ -57,4 +67,5 @@ jobs:
           tag_name: ${{ steps.prep.outputs.tag }}
           name: "汽泡音乐 BubbleMusic ${{ steps.prep.outputs.tag }}"
           generate_release_notes: true
+          make_latest: true
           files: ${{ steps.prep.outputs.apk_file }}
