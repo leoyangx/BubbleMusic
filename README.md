@@ -99,7 +99,7 @@ app/src/main/java/com/example/
 本项目在线音乐能力对接 [NeteaseCloudMusicApiEnhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced) 协议。当前代码默认配置为作者的个人免费 Vercel 实例：
 
 - **配置文件位置**：`app/src/main/java/com/example/data/remote/NeteaseApiService.kt`
-- **当前默认地址**：`https://netease-cloud-music-api-pearl-sigma-25.vercel.app/`
+- **当前默认地址**：`https://music.dikdikai.com/`
 
 > [!WARNING]
 > **隐私与稳定性提醒**

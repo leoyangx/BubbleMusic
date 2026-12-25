@@ -128,7 +128,7 @@ interface NeteaseApiService {
     ): ResponseBody
 
     companion object {
-        const val BASE_URL = "https://netease-cloud-music-api-pearl-sigma-25.vercel.app/"
+        const val BASE_URL = "https://music.dikdikai.com/"
         private const val CHINA_REAL_IP = "116.25.146.177"
 
         fun create(
